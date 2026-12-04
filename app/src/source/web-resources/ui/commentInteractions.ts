@@ -2,6 +2,8 @@ import { removeNodeList, navigateVideoToTimestamp } from '../../utils/dom';
 import { iconCollapse, iconExpand, iconCurve } from '../../utils/icons';
 import type { ICommentsFuseResult } from '../../utils/interfaces/i_types';
 import { renderComment } from '../../utils/renderView';
+import { getVideoId } from '../../utils/common';
+import { buildCreateReplyParams } from '../../utils/innertube/replyParams';
 import {
     expandOriginChainFor,
     safeGetComments,
@@ -541,11 +543,27 @@ function createSyntheticReplyElement(text: string): HTMLElement {
     return container;
 }
 
+function replaceSyntheticWithReal(syntheticEl: HTMLElement, comment: Record<string, any>): void {
+    try {
+        const tmp = document.createElement('div');
+        renderComment(tmp, [comment], { hideExpandUp: true, forceSmallAvatar: true });
+        const realEl = tmp.querySelector('.ycs-render-comment') as HTMLElement | null;
+        if (!realEl || !syntheticEl.isConnected) return;
+        realEl.classList.add('ycs-reply-fade-in');
+        if (syntheticEl.style.marginLeft) realEl.style.marginLeft = syntheticEl.style.marginLeft;
+        syntheticEl.replaceWith(realEl);
+    } catch (e) {
+        console.warn('[YCS] Could not render posted reply; keeping placeholder.', e);
+    }
+}
+
 function handleReplyClick(target: HTMLElement): void {
     const commentContainer = target.closest('.ycs-render-comment') as HTMLElement | null;
     if (!commentContainer) return;
 
-    const createReplyParams = target.dataset.createReplyParams;
+    const createReplyParams =
+        target.dataset.createReplyParams ||
+        buildCreateReplyParams(getVideoId(window.location.href) ?? '', target.dataset.commentId ?? '');
     if (!createReplyParams) return;
 
     const block = commentContainer.querySelector('.ycs-comment-block') as HTMLElement | null;
@@ -669,11 +687,15 @@ function handleReplyClick(target: HTMLElement): void {
                 repliesContainer.appendChild(syntheticEl);
 
                 if (result.responseData) {
-                    document.dispatchEvent(
-                        new CustomEvent('ycs-reply-success', {
-                            detail: { responseData: result.responseData }
-                        })
-                    );
+                    // The listener in appController runs synchronously and adds the built CommentItem
+                    // to `detail.injectedComment`; use it to swap the placeholder for the real reply.
+                    const detail: { responseData: any; injectedComment?: Record<string, any> } = {
+                        responseData: result.responseData
+                    };
+                    document.dispatchEvent(new CustomEvent('ycs-reply-success', { detail }));
+                    if (detail.injectedComment) {
+                        replaceSyntheticWithReal(syntheticEl, detail.injectedComment);
+                    }
                 }
 
                 status.textContent = 'Reply sent!';
@@ -682,11 +704,7 @@ function handleReplyClick(target: HTMLElement): void {
                 sendBtn.disabled = true;
                 setTimeout(() => form.remove(), 1500);
             } else {
-                if (result.error?.includes('expired')) {
-                    status.textContent = 'Token expired \u2014 please reload comments and retry';
-                } else {
-                    status.textContent = result.error || 'Failed to send reply';
-                }
+                status.textContent = result.error || 'Failed to send reply';
                 status.className = 'ycs-reply-status ycs-reply-error';
                 textarea.disabled = false;
                 cancelBtn.disabled = false;

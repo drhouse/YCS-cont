@@ -2784,6 +2784,9 @@ export function initApp(): void {
                     if (typeof opts.enableInlineReply !== 'undefined') {
                         GlobalStore.enableInlineReply = Boolean(opts.enableInlineReply);
                     }
+                    if (typeof opts.inlineReplyCooldownSec === 'number' && opts.inlineReplyCooldownSec >= 0) {
+                        (GlobalStore as any).inlineReplyCooldownSec = opts.inlineReplyCooldownSec;
+                    }
                     if (typeof opts.transcriptLanguage !== 'undefined') {
                         state = setDefaultTranscriptLanguage(
                             state,
@@ -3057,6 +3060,7 @@ export function initApp(): void {
 
                 newReply._index = comments.length;
                 state = setComments(state, [...comments, newReply]);
+                (event.detail as { injectedComment?: CommentItem }).injectedComment = newReply;
                 state = setCount(state, 'comments', getComments(state).length);
                 updateBadge('NUMBER_COMMENTS', getComments(state).length);
 

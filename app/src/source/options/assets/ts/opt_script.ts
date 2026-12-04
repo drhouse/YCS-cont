@@ -239,6 +239,22 @@ window.onload = async (): Promise<void> => {
             }
         };
 
+        const setRenderInlineReplyCooldown = (param: number): void => {
+            const input = document.getElementById('y_opts_inline_reply_cooldown_input') as HTMLInputElement | null;
+            if (!input) return;
+            input.valueAsNumber = typeof param === 'number' && param >= 0 ? param : 10;
+        };
+
+        const optSetInlineReplyCooldown = async (e: Event): Promise<void> => {
+            try {
+                const value = (e.target as HTMLInputElement).valueAsNumber;
+                if (!Number.isFinite(value) || value < 0) return;
+                await chrome.storage.local.set({ inlineReplyCooldownSec: Math.min(600, Math.floor(value)) });
+            } catch (err) {
+                console.error(err);
+            }
+        };
+
         // YouTube Data API handlers
         let currentApiEnabled = true;
         let currentApiKey = '';
@@ -874,6 +890,10 @@ window.onload = async (): Promise<void> => {
                         setRenderEnableInlineReply(storageOpts[key]);
                         break;
 
+                    case 'inlineReplyCooldownSec':
+                        setRenderInlineReplyCooldown(storageOpts[key]);
+                        break;
+
                     case 'transcriptLanguage':
                         setRenderTranscriptLanguage(storageOpts[key]);
                         break;
@@ -999,6 +1019,9 @@ window.onload = async (): Promise<void> => {
 
         const elMaxComments = document.getElementById('y_opts_max_comments_input') as HTMLInputElement;
         elMaxComments?.addEventListener('input', optSetMaxComments);
+
+        const elReplyCooldown = document.getElementById('y_opts_inline_reply_cooldown_input') as HTMLInputElement;
+        elReplyCooldown?.addEventListener('input', optSetInlineReplyCooldown);
 
         const transcriptLanguageSelect = document.getElementById(
             'y_opts_transcript_language_select'

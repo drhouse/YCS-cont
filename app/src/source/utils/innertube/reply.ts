@@ -1,8 +1,16 @@
 import { buildInnertubeHeaders, buildInnertubeBody } from './request';
 import { getPageCfgData, getInnertubeApiKey } from './core';
 
-const RATE_LIMIT_INTERVAL_MS = 30_000;
+import { GlobalStore } from '../common';
+
+const DEFAULT_COOLDOWN_SEC = 10;
+// Time of the last reply YouTube accepted (or rate-limited). Failed attempts do not start the wait.
 let lastReplyTimestamp = 0;
+
+function getCooldownMs(): number {
+    const sec = (GlobalStore as any).inlineReplyCooldownSec;
+    return (typeof sec === 'number' && sec >= 0 ? sec : DEFAULT_COOLDOWN_SEC) * 1000;
+}
 
 export interface ReplyResult {
     success: boolean;
@@ -14,8 +22,9 @@ export interface ReplyResult {
 export function canSendReply(): { allowed: boolean; waitMs: number } {
     const now = Date.now();
     const elapsed = now - lastReplyTimestamp;
-    if (elapsed < RATE_LIMIT_INTERVAL_MS) {
-        return { allowed: false, waitMs: RATE_LIMIT_INTERVAL_MS - elapsed };
+    const cooldownMs = getCooldownMs();
+    if (elapsed < cooldownMs) {
+        return { allowed: false, waitMs: cooldownMs - elapsed };
     }
     return { allowed: true, waitMs: 0 };
 }
@@ -36,8 +45,6 @@ export async function sendCommentReply(params: {
             rateLimited: true
         };
     }
-
-    lastReplyTimestamp = Date.now();
 
     try {
         const ytcfgData = await getPageCfgData(globalContext, signal);
@@ -65,10 +72,14 @@ export async function sendCommentReply(params: {
                 return { success: false, error: 'Authentication failed. Please sign in to YouTube.' };
             }
             if (response.status === 429) {
+                lastReplyTimestamp = Date.now();
                 return { success: false, error: 'Rate limited by YouTube. Please wait.', rateLimited: true };
             }
             if (response.status === 400) {
-                return { success: false, error: 'Reply params expired. Please reload comments.' };
+                return {
+                    success: false,
+                    error: 'YouTube rejected the reply (replies may be turned off for this comment or video).'
+                };
             }
             return { success: false, error: `Request failed (${response.status})` };
         }
@@ -77,6 +88,7 @@ export async function sendCommentReply(params: {
         const status = data?.actionResult?.status;
 
         if (status === 'STATUS_SUCCEEDED') {
+            lastReplyTimestamp = Date.now();
             return { success: true, responseData: data };
         }
 

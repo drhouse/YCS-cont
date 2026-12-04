@@ -466,11 +466,16 @@ function createCommentElement(model: CommentViewModel, index: number): HTMLEleme
 
     block.append(header, content);
 
-    if (model.createReplyParams) {
+    // Reply token is built locally from videoId + commentId at click time, so the button does not
+    // depend on authenticated loading. A token YouTube shipped (e.g. community posts) wins if present.
+    const canBuildReplyToken = Boolean(model.commentId) && !isPostsPage();
+    if ((GlobalStore as any).enableInlineReply === true && (model.createReplyParams || canBuildReplyToken)) {
         const replyBtn = document.createElement('button');
         replyBtn.className = 'ycs-reply-btn';
         replyBtn.textContent = 'Reply';
-        replyBtn.dataset.createReplyParams = model.createReplyParams;
+        if (model.createReplyParams) {
+            replyBtn.dataset.createReplyParams = model.createReplyParams;
+        }
         if (model.commentId) {
             replyBtn.dataset.commentId = model.commentId;
         }

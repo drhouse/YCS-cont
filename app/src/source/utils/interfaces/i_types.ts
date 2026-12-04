@@ -355,6 +355,7 @@ export interface IYCSOptions {
     youtubeApiInstantSearch?: boolean; // Instant search before full load (default: true when API key present; independent of youtubeApiEnabled)
     autoExpandReplyContext?: boolean; // Auto-expand parent comment chain for reply results
     enableInlineReply?: boolean;
+    inlineReplyCooldownSec?: number;
 }
 
 // =============================================================================

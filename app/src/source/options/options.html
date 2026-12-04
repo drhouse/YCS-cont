@@ -159,12 +159,30 @@
           <input type="checkbox" name="Enable inline reply" id="y_opts_enable_inline_reply" class="ycs_opts_checkbox" />
           <div class="ycs_description_option ycs_api_desc">
             <p>
-              Show reply buttons on comments. Requires YouTube login. When enabled, comments are loaded with
-              authentication to retrieve reply tokens.
+              Show reply buttons on comments. Posting a reply requires being signed in to YouTube; loading
+              comments does not. Works with cached comments and with YouTube Data API mode.
             </p>
-            <p>After toggling, reload comments for changes to take effect.</p>
+            <p>After toggling, reload the YouTube page for the buttons to appear or disappear.</p>
             <p>After a successful reply, the new reply is saved automatically and will appear in future searches.</p>
-            <p>Not compatible with YouTube Data API mode.</p>
+          </div>
+        </div>
+
+        <div class="y_opts_max_comments">
+          <label for="y_opts_inline_reply_cooldown_input">Seconds between replies:</label>
+          <input
+            type="number"
+            min="0"
+            max="600"
+            value="10"
+            name="Seconds between replies"
+            id="y_opts_inline_reply_cooldown_input"
+            class="ycs_opts_input_quota"
+          />
+          <div class="ycs_description_option ycs_api_desc">
+            <p>
+              Minimum wait between reply attempts (default 10). Lower values are allowed, but posting many replies
+              quickly can get them held or flagged as spam by YouTube.
+            </p>
           </div>
         </div>
 

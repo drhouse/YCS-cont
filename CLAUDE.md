@@ -255,6 +255,7 @@ Canonical behavior baseline doc:
 
 10. `createReplyParams` lives in `engagementToolbarSurfaceEntityPayload`, not in `commentEntityPayload`
    Extracted via `vm.toolbarSurfaceKey` → `replyCommand.innertubeCommand.createCommentReplyDialogEndpoint...createReplyParams`. Only present in **authenticated** responses — logged-out mode returns a sign-in modal instead.
+   The token is a plain protobuf of videoId + commentId (no timestamp/session), so `replyParams.ts` `buildCreateReplyParams()` builds it locally at click time. Do not force authenticated loading to obtain it.
 
 11. FW pipeline has 4 mutation payload types — all must be indexed
    `getFrameworkUpdatesById()` must handle: `commentEntityPayload`, `commentSurfaceEntityPayload`, `engagementToolbarStateEntityPayload`, and `engagementToolbarSurfaceEntityPayload`. Missing any of these silently drops data.
@@ -283,9 +284,10 @@ Canonical behavior baseline doc:
 - `reply.ts` sends POST to `create_comment_reply` endpoint, reusing existing auth/request infrastructure
 - `createReplyParams` token extracted from `engagementToolbarSurfaceEntityPayload` in FW pipeline
 - Reply UI is inline per-comment at all nesting levels, handled in `commentInteractions.ts`
-- 30-second global cooldown enforced at attempt time (not success time)
-- Opt-in via `enableInlineReply` setting (forces authenticated comment loading; not compatible with Data API mode)
-- Successful replies insert a synthetic DOM element (not state) as visual feedback; cleaned up when real replies are toggled or comments reloaded
+- Token built locally from videoId + commentId (`replyParams.ts`); a token YouTube shipped is used if present. Works with cache, unauthenticated loading and Data API mode
+- Configurable cooldown `inlineReplyCooldownSec` (default 10s), started by a successful or rate-limited reply, not by failures
+- Opt-in via `enableInlineReply` setting (no longer forces authenticated comment loading)
+- Successful replies show a placeholder, which is swapped for the real rendered reply once it is injected into state (placeholder stays only when injection is impossible, e.g. origin comment not in state)
 - Rate limit displays a live countdown timer; uses MutationObserver for cleanup on form removal
 - Reply response data is injected into state + cache via event-based pipeline (`ycs-reply-success` CustomEvent); no reload needed to persist the new reply
 - `buildReplyCommentFromResponse()` in pipeline.ts converts reply API response to CommentItem using existing FW pipeline functions
