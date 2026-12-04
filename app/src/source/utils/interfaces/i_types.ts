@@ -92,6 +92,7 @@ export interface CommentRenderer extends Record<string, unknown> {
         };
     };
     verifiedAuthor?: boolean;
+    createReplyParams?: string;
     voteCount?: {
         simpleText?: string;
     };
@@ -353,6 +354,7 @@ export interface IYCSOptions {
     youtubeApiEnabled?: boolean; // Enable Data API for full comment load (default: true; Instant search does not require this)
     youtubeApiInstantSearch?: boolean; // Instant search before full load (default: true when API key present; independent of youtubeApiEnabled)
     autoExpandReplyContext?: boolean; // Auto-expand parent comment chain for reply results
+    enableInlineReply?: boolean;
 }
 
 // =============================================================================

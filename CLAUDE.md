@@ -250,6 +250,21 @@ Canonical behavior baseline doc:
 8. `liveChatRenderer.isReplay` gates the live chat probe
    A replay continuation is rejected by `get_live_chat` with HTTP 400. `getCDChat()` reports `isReplay` so `getChatComments` / `checkIsLiveStream` skip that probe instead of logging a scary console error on every VOD.
 
+9. Write operations (reply) always require auth enabled
+   `reply.ts` uses `disableAuth: false` — unlike read operations which conditionally disable auth based on access restriction status. Never apply `shouldDisableAuth()` to write endpoints.
+
+10. `createReplyParams` lives in `engagementToolbarSurfaceEntityPayload`, not in `commentEntityPayload`
+   Extracted via `vm.toolbarSurfaceKey` → `replyCommand.innertubeCommand.createCommentReplyDialogEndpoint...createReplyParams`. Only present in **authenticated** responses — logged-out mode returns a sign-in modal instead.
+
+11. FW pipeline has 4 mutation payload types — all must be indexed
+   `getFrameworkUpdatesById()` must handle: `commentEntityPayload`, `commentSurfaceEntityPayload`, `engagementToolbarStateEntityPayload`, and `engagementToolbarSurfaceEntityPayload`. Missing any of these silently drops data.
+
+12. `generateCommentObjectFromFW` has multiple call sites — keep in sync
+   Currently 3 call sites in `pipeline.ts` (parent comments, reply ViewModels, sub-threads). All must pass the same set of FW updates including `toolbarSurfaceUpdate`. Adding a new parameter to the function signature requires updating all call sites.
+
+13. Dynamic import chunks must be registered in `manifest.json` `web_accessible_resources`
+    Parcel code-splits dynamic `import()` into separate `.js` files (e.g., `reply.*.js`). These chunks must match a pattern in `web_accessible_resources.resources` or Chrome will block loading them.
+
 ---
 
 ## Recent Significant Changes
@@ -263,6 +278,17 @@ Canonical behavior baseline doc:
 4. Instant Search (Option B): YouTube Data API `commentThreads.list?searchTerms=` when API key + `youtubeApiInstantSearch` and no full comments loaded (Enable/`youtubeApiEnabled` is independent — gates full Data API load only)
 - Results live in `remoteSearch`; never overwrite `state.comments`
 - Details: `filter-search-behavior-regression-spec.md` §12; SEARCH types in `youtube-data-api-messaging.md`
+
+5. Inline comment reply via Innertube write API
+- `reply.ts` sends POST to `create_comment_reply` endpoint, reusing existing auth/request infrastructure
+- `createReplyParams` token extracted from `engagementToolbarSurfaceEntityPayload` in FW pipeline
+- Reply UI is inline per-comment at all nesting levels, handled in `commentInteractions.ts`
+- 30-second global cooldown enforced at attempt time (not success time)
+- Opt-in via `enableInlineReply` setting (forces authenticated comment loading; not compatible with Data API mode)
+- Successful replies insert a synthetic DOM element (not state) as visual feedback; cleaned up when real replies are toggled or comments reloaded
+- Rate limit displays a live countdown timer; uses MutationObserver for cleanup on form removal
+- Reply response data is injected into state + cache via event-based pipeline (`ycs-reply-success` CustomEvent); no reload needed to persist the new reply
+- `buildReplyCommentFromResponse()` in pipeline.ts converts reply API response to CommentItem using existing FW pipeline functions
 
 ---
 
@@ -285,6 +311,7 @@ Manual smoke checklist:
 3. Verify search + filter + clear-button interactions
 4. Verify export still works
 5. Verify Shorts page behavior
+6. Verify comment reply (click Reply → type → send → check success/error/rate-limit)
 
 Browser E2E: use the `run-ycs` project skill (`.claude/skills/run-ycs/`). Its `smoke.py --browser chrome|safari` expects the extension already built/installed and drives it on a YouTube page (mount → Load all → search) and reports PASS/FAIL as JSON. Per-browser setup lives in its `chrome.md` / `safari.md`.
 
@@ -307,5 +334,6 @@ E2E timing gotcha for `syncInstantDegradedControls`: on a fresh instant-eligible
 - `app/docs/youtube-data-api-messaging.md` (incl. SEARCH types)
 - `app/docs/filter-search-behavior-regression-spec.md` (incl. §12 Instant Search)
 - `app/docs/transcript-loading.md` (loading chain, track selection, language dropdown)
+- `app/docs/inline-reply-behavior-regression-spec.md` — regression baseline for inline reply form, rate limiting, and synthetic preview lifecycle
 
 When behavior rules change, update the relevant doc in the same PR.

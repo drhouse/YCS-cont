@@ -17,6 +17,7 @@ const options = {
     youtubeApiKey: '', // Empty = no Data API; Filled = key available for Instant and/or full load
     youtubeApiEnabled: true, // Enable Data API for full comment load (requires API key; independent of Instant)
     youtubeApiInstantSearch: true, // Instant searchTerms before load (requires API key; independent of Enable)
+    enableInlineReply: false, // Show inline Reply buttons (posting needs YouTube login)
     filterButtons: [
         { id: 'ycs_btn_timestamps', enabled: true },
         { id: 'ycs_btn_timestamp_viz', enabled: true },
